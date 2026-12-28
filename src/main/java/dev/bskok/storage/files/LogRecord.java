@@ -1,6 +1,7 @@
 package dev.bskok.storage.files;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 
 /**
  * This is supposed to be only used by the partition in a context where
@@ -9,6 +10,9 @@ import java.nio.ByteBuffer;
  * @param payload raw bytes of a stored record
  */
 public record LogRecord(long offset, byte[] payload) {
+    public static final int HEADER_BYTES = Long.BYTES + Integer.BYTES;
+    public static final int MAX_LOG_RECORD_SIZE_BYTES = 1024 * 1024; // 1 MB
+    public static final int MAX_PAYLOAD_SIZE_BYTES = MAX_LOG_RECORD_SIZE_BYTES - LogRecord.HEADER_BYTES; // 1 GB
 
     public ByteBuffer toByteBuffer() {
         ByteBuffer buffer = ByteBuffer.allocate(size());
@@ -25,6 +29,14 @@ public record LogRecord(long offset, byte[] payload) {
 
     public int size() {
         // offset, payload length, payload
-        return Long.BYTES + Integer.BYTES + payload.length;
+        return HEADER_BYTES + payload.length;
+    }
+
+    @Override
+    public String toString() {
+        return "LogRecord{" +
+                "offset=" + offset +
+                ", payload=" + Arrays.toString(payload) +
+                '}';
     }
 }

@@ -5,13 +5,13 @@ import dev.bskok.storage.exceptions.StorageException;
 import dev.bskok.storage.exceptions.TopicAlreadyExistsException;
 import dev.bskok.storage.exceptions.TopicNotFoundException;
 import dev.bskok.storage.files.LogRecord;
+import dev.bskok.utils.IOUtils;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.util.*;
 
-import static dev.bskok.storage.StorageValues.MAX_RECORD_SIZE;
-
-public class DiskStorageBroker implements StorageBroker {
+public class DiskStorageBroker implements StorageBroker, Closeable {
     private final Map<String, Topic> topics = new HashMap<>();
 
     @Override
@@ -22,7 +22,7 @@ public class DiskStorageBroker implements StorageBroker {
         try {
             topics.put(name, new Topic(name, partitionCount));
         } catch (IOException ex) {
-            throw new StorageException("Failed to create topic=" + name, ex);
+            throw new StorageException("Failed to create topic=" + name + " because:" + ex.getMessage(), ex);
         }
     }
 
@@ -41,15 +41,27 @@ public class DiskStorageBroker implements StorageBroker {
     }
 
     @Override
-    public List<LogRecord> fetch(String topic, int partition, long offset, int records) {
-        return List.of();
+    public List<LogRecord> fetch(String topic, int partition, long offset, int records) throws StorageException {
+        try {
+            return topics.get(topic).getPartition(partition).read(offset, records);
+        } catch (IOException ex) {
+            throw new StorageException("Failed to read from topic: " + topic, ex);
+        }
     }
 
     private void validateRecordPayload(byte[] payload) throws RecordTooLargeException {
-        // TODO: maybe have a static const class for this shit
         long recordSize = Long.BYTES + Integer.BYTES + (long) payload.length;
-        if (recordSize > MAX_RECORD_SIZE) {
+        if (recordSize > LogRecord.MAX_LOG_RECORD_SIZE_BYTES) {
             throw new RecordTooLargeException("Record exceeds maximum size");
+        }
+    }
+
+    @Override
+    public void close() throws StorageException {
+        try {
+            IOUtils.closeAll(topics.values());
+        } catch (IOException ex) {
+            throw new StorageException("Failure during resource closing", ex);
         }
     }
 }
