@@ -1,46 +1,52 @@
 package dev.bskok.storage;
 
+import dev.bskok.storage.files.LogRecord;
+import dev.bskok.storage.files.OffsetIndex;
+
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 public class Segment {
 
-    private final File log;
-    private final File lookupIndex;
-    private final File timestampIndex;
+    private final File log; // raw byte data of records (with offsets)
+    private final File lookupIndex; // partition offset -> byte position
 
-    private int sizeBytes = 0; // in the log file
+    private long sizeBytes = 0; // in the log file
 
-    public Segment(File partitionDir, int segmentIndex) throws IOException {
-        this.log = new File(partitionDir, segmentIndex + ".log");
-        this.lookupIndex = new File(partitionDir, segmentIndex + ".index");
-        this.timestampIndex = new File(partitionDir, segmentIndex + ".timeindex");
+    public Segment(File partitionDir, long startOffset) throws IOException {
+        this.log = new File(partitionDir, startOffset + ".log");
+        this.lookupIndex = new File(partitionDir, startOffset + ".index");
 
         // TODO: try to implement a simple error-prone impl for creating segment files
         log.createNewFile();
         lookupIndex.createNewFile();
-        timestampIndex.createNewFile();
     }
 
-    public void write(long offset, byte[] payload) {
-        ByteBuffer record = new LogRecord(offset, payload).serialize();
-        try(var channel = FileChannel.open(log.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-//            long position = channel.position();
-//            channel.write(record);
-//            sizeBytes += record.position();
+    public synchronized void write(LogRecord record) {
+        ByteBuffer recordBuffer = record.toByteBuffer();
+        try (var logChannel = FileChannel.open(log.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
+             var indexChannel = FileChannel.open(lookupIndex.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)
+        ) {
+            // position is where this record begins (end of prev record)
+            ByteBuffer indexBuffer = new OffsetIndex(record.offset(), logChannel.position()).toByteBuffer();
 
-            // TODO: figure out how to manage this using ByteBuffer and disk files
+            while (recordBuffer.hasRemaining()) {
+                logChannel.write(recordBuffer);
+            }
+
+            sizeBytes = logChannel.size();
+            while (indexBuffer.hasRemaining()) {
+                indexChannel.write(indexBuffer);
+            }
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
     }
 
-    public int getSizeBytes() {
+    public long getSizeBytes() {
         return sizeBytes;
     }
 }

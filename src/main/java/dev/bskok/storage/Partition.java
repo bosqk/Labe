@@ -1,9 +1,14 @@
 package dev.bskok.storage;
 
+import dev.bskok.storage.files.LogRecord;
+
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 
 public class Partition {
 
@@ -14,14 +19,14 @@ public class Partition {
     private final int index;
     private final File partitionDir;
 
-    // running segment state
-    private int segmentIndex = 0;
+    // running segment state (the open one)
+    // TODO: reconstruct on restart
+    private Segment currentSegment;
     private long writeOffset = 0;
 
-    private Segment currentSegment;
-
-    // max offset -> segment index (do I need that?)
-    private final Map<Long, Integer> endingOffsets = new HashMap<>();
+    // to find a segment for an offset:
+    // segment = segments.floorEntry(offset).getValue();
+    private final NavigableMap<Long, Segment> startingOffsets = new TreeMap<>();
 
     public Partition(String topic, int partitionIndex) throws IOException {
         this.partitionDir = new File(TMP_DIRECTORY, topic + "-" + partitionIndex);
@@ -31,21 +36,25 @@ public class Partition {
 
     private void initFileStructure() throws IOException {
         if (partitionDir.exists()) {
-            return;
+            throw new IOException("Partition already exists");
         }
-        if (partitionDir.mkdir()) {
-            this.currentSegment = new Segment(partitionDir, 0);
-        }
+        Files.createDirectories(partitionDir.toPath());
+        currentSegment = new Segment(partitionDir, 0);
+        startingOffsets.put(0L, currentSegment);
     }
 
-    public void append(byte[] payload) throws IOException {
-        if (currentSegment.getSizeBytes() > SEGMENT_BYTES_THRESHOLD) {
-            // store last recorded offset per segment, so I can look up later
-            // and also have dynamic segment sizes when a new record doesn't fit it anymore
-            endingOffsets.put(writeOffset, segmentIndex);
-            currentSegment = new Segment(partitionDir, ++segmentIndex);
+    public synchronized void append(byte[] payload) throws IOException {
+        var record = new LogRecord(writeOffset, payload);
+        boolean segmentTooLarge =
+                currentSegment.getSizeBytes() > 0 &&
+                currentSegment.getSizeBytes() + record.size() > SEGMENT_BYTES_THRESHOLD;
+
+        if (segmentTooLarge) {
+            currentSegment = new Segment(partitionDir, writeOffset);
+            startingOffsets.put(writeOffset, currentSegment);
         }
-        currentSegment.write(++writeOffset, payload);
+        currentSegment.write(record);
+        writeOffset++;
     }
 
     public int getIndex() {

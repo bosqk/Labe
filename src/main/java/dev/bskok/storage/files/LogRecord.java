@@ -1,4 +1,4 @@
-package dev.bskok.storage;
+package dev.bskok.storage.files;
 
 import java.nio.ByteBuffer;
 
@@ -10,14 +10,18 @@ import java.nio.ByteBuffer;
  */
 public record LogRecord(long offset, byte[] payload) {
 
-    ByteBuffer serialize() {
-        ByteBuffer buffer = ByteBuffer.allocate(
-                Long.BYTES + Integer.BYTES + payload.length
-        );
+    public ByteBuffer toByteBuffer() {
+        ByteBuffer buffer = ByteBuffer.allocate(size());
 
         buffer.putLong(offset);
         buffer.putInt(payload.length);
         buffer.put(payload);
-        return buffer;
+        // flip resets position to 0 and sets limit to the number of bytes written
+        return buffer.flip();
+    }
+
+    public int size() {
+        // offset, payload length, payload
+        return Long.BYTES + Integer.BYTES + payload.length;
     }
 }

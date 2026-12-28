@@ -1,24 +1,34 @@
 package dev.bskok.storage;
 
+import dev.bskok.storage.exceptions.RecordTooLargeException;
+import dev.bskok.storage.exceptions.TopicAlreadyExistsException;
+import dev.bskok.storage.exceptions.TopicNotFoundException;
+import dev.bskok.storage.files.LogRecord;
+
 import java.io.IOException;
 import java.util.*;
 
 public class DiskStorageBroker implements StorageBroker {
+    private static final int MAX_RECORD_SIZE = 1024 * 1024;
 
-    // can I index differently, so I don't have to do a linear search each time?
-    private final Map<String, List<Partition>> topics = new HashMap<>();
+    private final Map<String, Topic> topics = new HashMap<>();
 
     @Override
     public void createTopic(String name, int partitionCount) throws IOException {
-        for (int i = 0; i < partitionCount; i++) {
-            // constructor also creates the initial file structure per partition
-            Partition createdPartition = new Partition(name, i);
-            topics.computeIfAbsent(name, _ -> new ArrayList<>()).add(createdPartition);
+        if (topics.containsKey(name)) {
+            throw new TopicAlreadyExistsException("Topic already exists: " + name);
         }
+        topics.put(name, new Topic(name, partitionCount));
     }
 
     @Override
-    public void produce(String topic, int partition, byte[] payload) {
+    public void produce(String topicName, int partition, byte[] payload) throws IOException {
+        validateRecordPayload(payload);
+        var targetTopic = topics.get(topicName);
+        if (targetTopic == null) {
+            throw new TopicNotFoundException("Topic has not been found: " + topicName);
+        }
+        targetTopic.getPartition(partition).append(payload);
     }
 
     @Override
@@ -26,7 +36,10 @@ public class DiskStorageBroker implements StorageBroker {
         return List.of();
     }
 
-    private Optional<Partition> findPartitionForTopic(String topic, int partitionIndex) {
-        return topics.get(topic).stream().filter(p -> p.getIndex() == partitionIndex).findFirst();
+    private void validateRecordPayload(byte[] payload) throws RecordTooLargeException {
+        long recordSize = Long.BYTES + Integer.BYTES + (long) payload.length;
+        if (recordSize > MAX_RECORD_SIZE) {
+            throw new RecordTooLargeException("Record exceeds maximum size");
+        }
     }
 }
