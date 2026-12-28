@@ -20,7 +20,6 @@ public class Segment {
         this.log = new File(partitionDir, startOffset + ".log");
         this.lookupIndex = new File(partitionDir, startOffset + ".index");
 
-        // TODO: try to implement a simple error-prone impl for creating segment files
         if(!log.createNewFile()) {
             throw new IOException("Failed to create log file for segment with start offset=" + startOffset);
         }
