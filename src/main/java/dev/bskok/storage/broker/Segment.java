@@ -1,4 +1,4 @@
-package dev.bskok.storage;
+package dev.bskok.storage.broker;
 
 import dev.bskok.storage.files.LogRecord;
 import dev.bskok.storage.files.OffsetIndex;
@@ -21,8 +21,13 @@ public class Segment {
         this.lookupIndex = new File(partitionDir, startOffset + ".index");
 
         // TODO: try to implement a simple error-prone impl for creating segment files
-        log.createNewFile();
-        lookupIndex.createNewFile();
+        if(!log.createNewFile()) {
+            throw new IOException("Failed to create log file for segment with start offset=" + startOffset);
+        }
+
+        if (!lookupIndex.createNewFile()) {
+            throw new IOException("Failed to create offset index file for segment with start offset=" + startOffset);
+        }
     }
 
     public synchronized void write(LogRecord record) {

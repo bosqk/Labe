@@ -13,9 +13,12 @@ public record LogRecord(long offset, byte[] payload) {
     public ByteBuffer toByteBuffer() {
         ByteBuffer buffer = ByteBuffer.allocate(size());
 
+        // header
         buffer.putLong(offset);
         buffer.putInt(payload.length);
+        // "body"
         buffer.put(payload);
+
         // flip resets position to 0 and sets limit to the number of bytes written
         return buffer.flip();
     }

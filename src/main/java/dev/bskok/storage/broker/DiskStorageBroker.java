@@ -1,4 +1,4 @@
-package dev.bskok.storage;
+package dev.bskok.storage.broker;
 
 import dev.bskok.storage.exceptions.RecordTooLargeException;
 import dev.bskok.storage.exceptions.StorageException;
@@ -9,9 +9,9 @@ import dev.bskok.storage.files.LogRecord;
 import java.io.IOException;
 import java.util.*;
 
-public class DiskStorageBroker implements StorageBroker {
-    private static final int MAX_RECORD_SIZE = 1024 * 1024;
+import static dev.bskok.storage.StorageValues.MAX_RECORD_SIZE;
 
+public class DiskStorageBroker implements StorageBroker {
     private final Map<String, Topic> topics = new HashMap<>();
 
     @Override
@@ -27,14 +27,14 @@ public class DiskStorageBroker implements StorageBroker {
     }
 
     @Override
-    public void produce(String topicName, int partition, byte[] payload) throws StorageException {
+    public void write(String topicName, int partition, byte[] payload) throws StorageException {
         validateRecordPayload(payload);
         var targetTopic = topics.get(topicName);
         if (targetTopic == null) {
             throw new TopicNotFoundException("Topic has not been found: " + topicName);
         }
         try {
-            targetTopic.getPartition(partition).append(payload);
+            targetTopic.getPartition(partition).write(payload);
         } catch (IOException ex) {
             throw new StorageException("Failed to produce to partition=" + partition, ex);
         }

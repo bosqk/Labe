@@ -1,19 +1,18 @@
-package dev.bskok.storage;
+package dev.bskok.storage.broker;
 
 import dev.bskok.storage.files.LogRecord;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
 
+import static dev.bskok.storage.StorageValues.MAX_SEGMENT_SIZE;
+
 public class Partition {
 
-    private static final File TMP_DIRECTORY = new File(System.getProperty("java.io.tmpdir"));
-    private static final int SEGMENT_BYTES_THRESHOLD = 1024 * 1024 * 1024; // 1 GB
+    private static final File ROOT_DIRECTORY = new File(System.getProperty("java.io.tmpdir"));
 
     // these stay the same per partition
     private final int index;
@@ -29,7 +28,7 @@ public class Partition {
     private final NavigableMap<Long, Segment> startingOffsets = new TreeMap<>();
 
     public Partition(String topic, int partitionIndex) throws IOException {
-        this.partitionDir = new File(TMP_DIRECTORY, topic + "-" + partitionIndex);
+        this.partitionDir = new File(ROOT_DIRECTORY, topic + "-" + partitionIndex);
         this.index = partitionIndex;
         initFileStructure();
     }
@@ -43,11 +42,11 @@ public class Partition {
         startingOffsets.put(0L, currentSegment);
     }
 
-    public synchronized void append(byte[] payload) throws IOException {
+    public synchronized void write(byte[] payload) throws IOException {
         var record = new LogRecord(writeOffset, payload);
         boolean segmentTooLarge =
                 currentSegment.getSizeBytes() > 0 &&
-                currentSegment.getSizeBytes() + record.size() > SEGMENT_BYTES_THRESHOLD;
+                currentSegment.getSizeBytes() + record.size() > MAX_SEGMENT_SIZE;
 
         if (segmentTooLarge) {
             currentSegment = new Segment(partitionDir, writeOffset);
@@ -55,9 +54,5 @@ public class Partition {
         }
         currentSegment.write(record);
         writeOffset++;
-    }
-
-    public int getIndex() {
-        return index;
     }
 }

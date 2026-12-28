@@ -1,4 +1,4 @@
-package dev.bskok.storage;
+package dev.bskok.storage.broker;
 
 import dev.bskok.storage.exceptions.PartitionNotFoundException;
 
