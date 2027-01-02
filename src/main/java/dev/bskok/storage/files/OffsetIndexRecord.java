@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 
 public record OffsetIndexRecord(long offset, long bytePosition) {
 
-    public static final int BYTES  = 2 * Long.BYTES;
+    public static final int BYTES = 2 * Long.BYTES;
 
     public ByteBuffer toByteBuffer() {
         // always 16 bytes, so we can do compute index position by:

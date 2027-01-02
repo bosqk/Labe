@@ -2,7 +2,6 @@ package dev.bskok.storage.broker;
 
 import dev.bskok.storage.files.LogRecord;
 import dev.bskok.storage.files.OffsetIndexRecord;
-
 import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
@@ -31,9 +30,11 @@ public class Segment implements Closeable {
 
         // CREATE_NEW option throws if the file already exists on the FS, so I swapped to CREATE for testing
         // TODO(bskok): replace with CREATE_NEW when there's reconstruction from disk implemented
-        this.logChannel = FileChannel.open(logPath, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
+        this.logChannel =
+                FileChannel.open(logPath, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
         try {
-            this.indexChannel = FileChannel.open(lookupIndexPath, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
+            this.indexChannel = FileChannel.open(
+                    lookupIndexPath, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
         } catch (IOException e) {
             try {
                 logChannel.close();
@@ -84,7 +85,8 @@ public class Segment implements Closeable {
 
         // now we can read payload into memory since we know the payload size at this point
         byte[] payload = new byte[payloadSize];
-        // ByteBuffer.wrap uses payload array as the backend and automatically populates it as well, so no need for get(...)
+        // ByteBuffer.wrap uses payload array as the backend and automatically populates it as well, so no need for
+        // get(...)
         readFullyIntoBuffer(logChannel, recordIndex.bytePosition() + LogRecord.HEADER_BYTES, ByteBuffer.wrap(payload));
 
         return new LogRecord(recordOffset, payload);
@@ -99,6 +101,10 @@ public class Segment implements Closeable {
         return OffsetIndexRecord.fromByteBuffer(recordBuffer);
     }
 
+    /**
+     * The reason for this is that the byte buffer might not be read in a single go. In such cases its position is
+     * advanced, and we need to account for it while calling channel.read(...)
+     */
     private void readFullyIntoBuffer(FileChannel channel, long position, ByteBuffer byteBuffer) throws IOException {
         while (byteBuffer.hasRemaining()) {
             int readBytes = channel.read(byteBuffer, position + byteBuffer.position());
@@ -119,7 +125,8 @@ public class Segment implements Closeable {
     @Override
     @SuppressWarnings("EmptyTryBlock")
     public void close() throws IOException {
-        try (logChannel; indexChannel) {
+        try (logChannel;
+                indexChannel) {
             // java closes these
         }
     }
