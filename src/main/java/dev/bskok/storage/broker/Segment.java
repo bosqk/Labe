@@ -99,6 +99,10 @@ public class Segment implements Closeable {
         return OffsetIndexRecord.fromByteBuffer(recordBuffer);
     }
 
+    /**
+     * The reason for this is that the byte buffer might not be read in a single go. In such cases its position is
+     * advanced, and we need to account for it while calling channel.read(...)
+     */
     private void readFullyIntoBuffer(FileChannel channel, long position, ByteBuffer byteBuffer) throws IOException {
         while (byteBuffer.hasRemaining()) {
             int readBytes = channel.read(byteBuffer, position + byteBuffer.position());

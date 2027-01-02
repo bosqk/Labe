@@ -63,6 +63,7 @@ public class Partition implements Closeable {
         Segment readSegment = null;
         for (long readOffset = startOffset; readOffset < startOffset + numberOfRecords && readOffset < writeOffset; readOffset++) {
             if (readSegment == null || readOffset > readSegment.getLastOffset()) {
+                // floorEntry finds the lower bound (binary search with left return)
                 var entry = startingOffsets.floorEntry(readOffset);
                 if (entry == null) {
                     break;
