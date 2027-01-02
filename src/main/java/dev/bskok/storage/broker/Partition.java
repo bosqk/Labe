@@ -1,15 +1,14 @@
 package dev.bskok.storage.broker;
 
+import static dev.bskok.storage.StorageValues.MAX_SEGMENT_SIZE_BYTES;
+
 import dev.bskok.storage.files.LogRecord;
 import dev.bskok.utils.IOUtils;
-
 import java.io.Closeable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
-
-import static dev.bskok.storage.StorageValues.MAX_SEGMENT_SIZE_BYTES;
 
 public class Partition implements Closeable {
 
@@ -43,9 +42,8 @@ public class Partition implements Closeable {
 
     public synchronized void write(byte[] payload) throws IOException {
         var record = new LogRecord(writeOffset, payload);
-        boolean segmentTooLarge =
-                currentSegment.getSizeBytes() > 0 &&
-                        currentSegment.getSizeBytes() + record.size() > MAX_SEGMENT_SIZE_BYTES;
+        boolean segmentTooLarge = currentSegment.getSizeBytes() > 0
+                && currentSegment.getSizeBytes() + record.size() > MAX_SEGMENT_SIZE_BYTES;
 
         if (segmentTooLarge) {
             currentSegment = new Segment(partitionDir, writeOffset);
@@ -61,7 +59,9 @@ public class Partition implements Closeable {
         }
         List<LogRecord> records = new ArrayList<>(numberOfRecords);
         Segment readSegment = null;
-        for (long readOffset = startOffset; readOffset < startOffset + numberOfRecords && readOffset < writeOffset; readOffset++) {
+        for (long readOffset = startOffset;
+                readOffset < startOffset + numberOfRecords && readOffset < writeOffset;
+                readOffset++) {
             if (readSegment == null || readOffset > readSegment.getLastOffset()) {
                 // floorEntry finds the lower bound (binary search with left return)
                 var entry = startingOffsets.floorEntry(readOffset);

@@ -36,9 +36,6 @@ public record LogRecord(long offset, byte[] payload) {
 
     @Override
     public String toString() {
-        return "LogRecord{" +
-                "offset=" + offset +
-                ", payload=" + Arrays.toString(payload) +
-                '}';
+        return "LogRecord{" + "offset=" + offset + ", payload=" + Arrays.toString(payload) + '}';
     }
 }

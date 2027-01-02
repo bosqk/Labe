@@ -6,7 +6,6 @@ import dev.bskok.storage.exceptions.TopicAlreadyExistsException;
 import dev.bskok.storage.exceptions.TopicNotFoundException;
 import dev.bskok.storage.files.LogRecord;
 import dev.bskok.utils.IOUtils;
-
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.*;
